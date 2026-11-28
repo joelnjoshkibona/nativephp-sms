@@ -14,9 +14,15 @@ import org.json.JSONObject
  */
 object VaultOps {
     class NoVault : IllegalStateException("Set up the vault first.")
+    /** Only the default SMS app may delete from the phone's SMS store: hiding without it would leave a copy there. */
+    class NotDefault : IllegalStateException("Make SMS Messenger your default SMS app first.")
 
     private fun requireVault(context: Context) {
         if (!VaultStore.hasKey(context)) throw NoVault()
+    }
+
+    private fun requireDefault(context: Context) {
+        if (!SmsStore.isDefaultSmsApp(context)) throw NotDefault()
     }
 
     /** One sms.sqlite message as a vault record. */
@@ -34,19 +40,25 @@ object VaultOps {
                 .put("smsc_at", opt(11)).put("read", c.getInt(12) == 1) to c.getLong(3)
         }
 
-    /** Hide to vault: these messages are sealed and leave the conversation and the phone's SMS store. Answers how many. */
+    /**
+     * Hide to vault: these messages are sealed and leave the conversation and the phone's SMS store, every copy there
+     * ([SystemCopies]). Refused unless this is the default SMS app. Answers how many.
+     */
     fun hideMessages(context: Context, ids: Collection<String>, why: String = "hidden"): Int {
         requireVault(context)
-        var n = 0
+        requireDefault(context)
+        val gone = mutableListOf<SystemCopies.Text>()
         for (id in ids) {
             val (record, ts) = recordOf(context, id, why) ?: continue
             if (!VaultStore.put(context, record, ts)) continue
-            StoreWrites.deleteMessage(context, id)
+            val systemId = StoreWrites.deleteMessage(context, id, alsoSystem = false)
+            gone += SystemCopies.Text(systemId, record.getString("address"), record.getString("body"), ts)
             // its conversation's notification may still show the words: it goes too
             SmsNotifier.cancelThread(context, record.getString("thread"))
-            n++
         }
-        return n
+        val out = SystemCopies.remove(context, gone)
+        if (gone.isNotEmpty()) EventJournal.append(context, "vault_store_delete", JSONObject().put("texts", out.texts).put("removed", out.removed).put("left", out.left))
+        return gone.size
     }
 
     private fun messageIds(context: Context, threadId: String): List<String> =
@@ -69,6 +81,7 @@ object VaultOps {
     /** Block: a number rule (once), and when `threadId` is given its messages move into the vault. */
     fun block(context: Context, number: String, threadId: String?): Int {
         requireVault(context)
+        if (threadId != null) requireDefault(context)
         val key = SmsPrefs.normalize(number)
         val existing = Blocklist.rules(context).any { it.kind == "number" && it.action == "block" && SmsPrefs.normalize(it.pattern) == key }
         if (!existing) SmsDb.write(context) { Blocklist.add(it, "number", "block", null, number) }
@@ -81,6 +94,7 @@ object VaultOps {
      */
     fun keepPrivate(context: Context, threadId: String, notify: String = "generic"): Int {
         requireVault(context)
+        requireDefault(context)
         val address = addressOf(context, threadId)
         setPrivate(context, address, notify)
         return hideThread(context, threadId, "private")

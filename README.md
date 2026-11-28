@@ -170,6 +170,7 @@ PHP (`Blutrixx\NativephpSms\Facades\Sms`) and JS (`sms` from `resources/js/sms.t
 Journal event types:
 - receive: `sms_received` (`route`: normal or spam, `message_id`, `thread`, `row_id`: the system store's id), `sms_sealed` (`route`: private or blocked, `sealed`, `notified`: nothing about the sender or the words), `sms_receive_error`, `store_error`, `mms_ignored`;
 - send: `send_queued`, `send_failed`, `sms_status` (one per change of a message's status: `message_id`, `status`, `parts`);
+- vault: `vault_store_delete` (`texts`, `removed`, `left`): a move into the vault, counts only;
 - scheduled: `scheduled_armed` (`id`, `send_at`, `exact`), `scheduled_sent` (`id`, `send_at`, `late`), `scheduled_failed` (`id`, `send_at`, `error`), `scheduled_restored` (`armed`, `late`, `missed`, `exact`): ids and times only, never words or numbers;
 - import: `import_started`, `import_done`, `import_caught_up`, `import_failed`;
 - other: `compose_requested`, `default_sms_result`, `boot` (`reason`: `boot_completed` or `package_replaced`; `keep_alive`: `off`, `started` or `refused: …`; `is_default`), `default_sms_lost`, `ephemeral_ok`, `ephemeral_failed`, `ephemeral_timeout`.

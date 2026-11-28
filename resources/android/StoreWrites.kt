@@ -78,7 +78,8 @@ object StoreWrites {
 
     // -- messages --------------------------------------------------------------------------------------------------------
 
-    fun deleteMessage(context: Context, id: String, now: Long = System.currentTimeMillis()) {
+    /** Answers the message's row id in the system store (null if it had none); [alsoSystem] deletes that row too. */
+    fun deleteMessage(context: Context, id: String, now: Long = System.currentTimeMillis(), alsoSystem: Boolean = true): Long? {
         val systemId = SmsDb.write(context) { db ->
             val (threadId, sys) = db.rawQuery("SELECT thread_id, system_id FROM messages WHERE id = ?", arrayOf(id)).use { c ->
                 if (!c.moveToFirst()) throw NotFound("No such message.")
@@ -96,13 +97,14 @@ object StoreWrites {
             )
             sys
         }
-        if (systemId != null && SmsStore.isDefaultSmsApp(context)) {
+        if (alsoSystem && systemId != null && SmsStore.isDefaultSmsApp(context)) {
             try {
                 context.contentResolver.delete(ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, systemId), null, null)
             } catch (e: Exception) {
                 Log.w("NativephpSms.Writes", "system message delete failed", e)
             }
         }
+        return systemId
     }
 
     // -- templates -------------------------------------------------------------------------------------------------------
