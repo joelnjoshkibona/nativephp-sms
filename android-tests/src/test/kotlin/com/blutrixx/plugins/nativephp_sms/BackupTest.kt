@@ -17,6 +17,8 @@ import java.util.zip.ZipInputStream
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class BackupTest : DbTestBase() {
+    @org.junit.Before fun beDefault() = FakeSmsStore.install(context)
+
     private val pass = "quiet harbor 42"
 
     private fun receive(from: String, body: String, ts: Long = System.currentTimeMillis()) =

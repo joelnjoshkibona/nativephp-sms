@@ -381,13 +381,15 @@ object SmsFunctions {
 
     // -- the vault (1.3): setup, unlock, what is in it, hiding, blocking, private numbers, spam -----------------------------
 
-    /** LOCKED, NO_VAULT, EXISTS, INVALID, NOT_FOUND or VAULT_FAILED; never an exception across the bridge. */
+    /** LOCKED, NO_VAULT, NOT_DEFAULT, EXISTS, INVALID, NOT_FOUND or VAULT_FAILED; never an exception across the bridge. */
     private inline fun vault(block: () -> Map<String, Any>): Map<String, Any> = try {
         BridgeResponse.success(block())
     } catch (e: VaultStore.VaultLocked) {
         BridgeResponse.error("LOCKED", "The vault is locked.")
     } catch (e: VaultOps.NoVault) {
         BridgeResponse.error("NO_VAULT", "Set up the vault first.")
+    } catch (e: VaultOps.NotDefault) {
+        BridgeResponse.error("NOT_DEFAULT", "Make SMS Messenger your default SMS app first.")
     } catch (e: VaultStore.VaultExists) {
         BridgeResponse.error("EXISTS", "A vault is already set up.")
     } catch (e: StoreWrites.Invalid) {

@@ -26,6 +26,7 @@ class VaultTest : DbTestBase() {
     @Before fun allow() {
         shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         SmsNotifier.activeThread = null
+        FakeSmsStore.install(context)
     }
 
     private fun receive(from: String, body: String, ts: Long = System.currentTimeMillis()) =
@@ -94,6 +95,42 @@ class VaultTest : DbTestBase() {
         assertEquals(1, VaultOps.restore(context, listOf(id)))
         assertEquals(listOf("keep this one", "hide this one"), SmsDb.get(context).rawQuery("SELECT body FROM messages ORDER BY ts", null).use { c -> generateSequence { if (c.moveToNext()) c.getString(0) else null }.toList() })
         assertEquals(0, VaultStore.count(context))
+    }
+
+    @Test fun aHiddenTextLeavesThePhonesSmsStoreWithItsUnclaimedCopies() {
+        VaultStore.setup(context, pass)
+        val number = "+255700000009"
+        val kept = receive(number, "same words", ts = 10_000)
+        val hidden = receive(number, "same words", ts = 40_000)
+        val copy = FakeSmsStore.add("0700000009", "same words", 70_000) // the same text, written by the phone or another app
+        val far = FakeSmsStore.add(number, "same words", 200_000) // the same words, minutes later: another text
+        val other = FakeSmsStore.add(number, "other words", 40_000)
+        val keptRow = count("SELECT system_id FROM messages WHERE id = ?", kept.messageId!!)
+        assertEquals(5, FakeSmsStore.of(number).size + FakeSmsStore.of("0700000009").size)
+
+        assertEquals(1, VaultOps.hideMessages(context, listOf(hidden.messageId!!)))
+
+        // its own row and the unclaimed copy go; the kept message's row (same words, 30 s earlier), the later one and the other stay
+        assertEquals(setOf(keptRow, far, other), (FakeSmsStore.of(number) + FakeSmsStore.of("0700000009")).toSet())
+        assertFalse(copy in FakeSmsStore.rows)
+        val line = EventJournal.read(context, 0, 500).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.last { it.getString("type") == "vault_store_delete" }
+        val data = line.getJSONObject("data")
+        assertEquals(listOf(1, 2, 0), listOf(data.getInt("texts"), data.getInt("removed"), data.getInt("left")))
+        assertFalse(line.toString().contains("same words") || line.toString().contains("700000009"))
+    }
+
+    @Test fun nothingMovesInWhileAnotherAppIsTheDefaultSmsApp() {
+        VaultStore.setup(context, pass)
+        val m = receive("+255700000010", "stays put")
+        shadowOf(context.getSystemService(android.app.role.RoleManager::class.java)).removeHeldRole(android.app.role.RoleManager.ROLE_SMS)
+        assertThrows(VaultOps.NotDefault::class.java) { VaultOps.hideMessages(context, listOf(m.messageId!!)) }
+        assertThrows(VaultOps.NotDefault::class.java) { VaultOps.hideThread(context, m.threadId!!) }
+        assertThrows(VaultOps.NotDefault::class.java) { VaultOps.keepPrivate(context, m.threadId!!) }
+        assertThrows(VaultOps.NotDefault::class.java) { VaultOps.block(context, "+255700000010", m.threadId!!) }
+        assertEquals(1L, count("SELECT COUNT(*) FROM messages"))
+        assertEquals(0, VaultStore.count(context))
+        assertTrue(Blocklist.rules(context).isEmpty())
+        assertEquals(1, FakeSmsStore.of("+255700000010").size)
     }
 
     @Test fun blockMovesTheConversationInWhenAskedAndTheirNextTextsAreSealed() {
