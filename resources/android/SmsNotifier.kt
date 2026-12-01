@@ -38,6 +38,10 @@ object SmsNotifier {
     const val EXTRA_ADDRESS = "nativephp_sms_address"
     const val REPLY_KEY = "nativephp_sms_reply"
     const val EXTRA_CODE = "nativephp_sms_code"
+    /** The newest text the notification showed: swiping it away marks read only up to there. */
+    const val EXTRA_UPTO = "nativephp_sms_upto"
+    /** sms.sqlite setting: "off" keeps a swiped-away conversation unread (Settings › Swipe away marks read). */
+    const val DISMISS_READ_KEY = "app.notify.dismiss_read"
 
     /** The conversation on screen (the app says so with Sms.SetActiveThread): its texts post no notification. */
     @Volatile var activeThread: String? = null
@@ -106,6 +110,11 @@ object SmsNotifier {
                 .setContentIntent(PendingIntent.getActivity(appContext, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 .addAction(reply)
                 .addAction(markRead)
+            lines.lastOrNull()?.let { newest ->
+                // swiped away (or Clear all): the conversation is marked read, as if Mark as read was pressed
+                val dismiss = action(NotificationActionReceiver.ACTION_DISMISSED).putExtra(EXTRA_UPTO, newest.ts)
+                builder.setDeleteIntent(PendingIntent.getBroadcast(appContext, id + 3, dismiss, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            }
             if (code != null) {
                 val copy = Intent(appContext, NotificationActionReceiver::class.java).setAction(NotificationActionReceiver.ACTION_COPY_CODE)
                     .putExtra(EXTRA_THREAD, threadId).putExtra(EXTRA_CODE, code)
