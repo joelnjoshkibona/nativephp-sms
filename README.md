@@ -45,6 +45,8 @@ One notification per conversation (`MessagingStyle`), with its unread texts and 
 
 - **Reply** sends from the shade, through the normal send path, and marks the conversation read.
 - **Mark as read** reads the conversation and clears the notification.
+- **Swiping it away** (or Clear all) reads the conversation too, unless the app setting `app.notify.dismiss_read` is
+  `off`. A text newer than the ones it showed keeps the conversation unread. Journal: `notification_dismissed` (`thread`).
 - **Tap** goes through `OpenThreadActivity`, which leaves the conversation for the app (`takePendingOpen`) and brings it
   to the front.
 

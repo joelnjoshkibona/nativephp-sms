@@ -95,6 +95,35 @@ class EverydayTest : DbTestBase() {
         assertEquals(0, notifications.size())
     }
 
+    private fun dismiss() {
+        val swiped = shadowOf(notifications.allNotifications.single().deleteIntent).savedIntent
+        NotificationActionReceiver().dismissed(context, swiped.getStringExtra(SmsNotifier.EXTRA_THREAD)!!, swiped.getLongExtra(SmsNotifier.EXTRA_UPTO, 0))
+    }
+
+    @Test fun swipingTheNotificationAwayMarksTheConversationRead() {
+        val r = receive("+255700000014", "seen in the shade")
+        dismiss()
+        assertEquals(0L, count("SELECT unread FROM threads WHERE id = ?", r.threadId!!))
+        assertEquals(0L, count("SELECT COUNT(*) FROM messages WHERE read = 0"))
+    }
+
+    @Test fun aTextNewerThanTheSwipedNotificationStaysUnread() {
+        val r = receive("+255700000015", "first", ts = 1_000)
+        // the swipe carries the newest text that notification showed; the next text arrives before it is shown
+        val upto = shadowOf(notifications.allNotifications.single().deleteIntent).savedIntent.getLongExtra(SmsNotifier.EXTRA_UPTO, 0)
+        assertEquals(1_000L, upto)
+        receive("+255700000015", "came as it was swiped", ts = 2_000)
+        NotificationActionReceiver().dismissed(context, r.threadId!!, upto)
+        assertEquals(2L, count("SELECT unread FROM threads WHERE id = ?", r.threadId!!))
+    }
+
+    @Test fun withTheSettingOffASwipedConversationStaysUnread() {
+        SmsDb.write(context) { SmsDb.setSetting(it, SmsNotifier.DISMISS_READ_KEY, "off") }
+        val r = receive("+255700000016", "later")
+        dismiss()
+        assertEquals(1L, count("SELECT unread FROM threads WHERE id = ?", r.threadId!!))
+    }
+
     @Test fun aReplyFromTheShadeIsSentLikeAnyTextAndReadsTheConversation() {
         val r = receive("+255700000011", "are you there?")
         NotificationActionReceiver().handle(context, NotificationActionReceiver.ACTION_REPLY, r.threadId!!, "+255700000011", "On my way")
