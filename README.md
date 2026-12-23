@@ -151,6 +151,7 @@ PHP (`Blutrixx\NativephpSms\Facades\Sms`) and JS (`sms` from `resources/js/sms.t
 | `setBlocklist()` | The blocked numbers (normalised, encrypted in `sms.sqlite`); other rules are kept |
 | `configure()` | Toggle the PHP hand-off |
 | `saveThread()` / `deleteThread()` / `deleteMessage()` | A conversation's pin, mute, folder, colour, wallpaper and read state (`read: false` marks its newest incoming text unread, also in the system store); deletes (also from the system store while default) |
+| `systemAccent()` | The phone's wallpaper colour (Android 12+, `system_accent1_500`) as `#rrggbb`, or `""` on older phones |
 | `saveThreads(target, changes)` / `deleteThreads(ids)` | The same change to many conversations in one call: `{ ids }`, or `{ unreadIn: folder }` for that folder's conversations with unread texts (Mark all as read); one deleted meanwhile is skipped. Answers how many changed |
 | `saveTemplate()` / `deleteTemplate()` | Saved replies (title, words, a unique shortcut) |
 | `saveScheduled()` / `deleteScheduled()` | Texts to send later, to a conversation or a number; only a waiting one changes; saving arms its alarm, cancelling or deleting disarms it |
