@@ -119,7 +119,7 @@ export interface VaultRule {
 /** The file picker's outcome for a backup, the readable export or a restore (no time limit: the person may browse). */
 export interface DocumentResult {
     ok: boolean
-    mode: 'backup' | 'readable' | 'open'
+    mode: 'backup' | 'readable' | 'open' | 'wallpaper'
     /** cancelled, no_vault, not_a_backup, no_picker, or the failure's class */
     reason?: string
     name?: string
@@ -129,6 +129,8 @@ export interface DocumentResult {
     /** open: when the backup was made */
     created_at?: number
     app_version?: string
+    /** wallpaper: the kept picture's file name */
+    file?: string
 }
 
 function pickDocument(fn: string): Promise<DocumentResult> {
@@ -306,6 +308,11 @@ export const sms = {
     exportReadable: () => pickDocument('Sms.ExportReadable'),
     /** Pick a backup file; its date arrives in the result. Then restoreBackup with the passphrase or recovery key. */
     pickBackup: () => pickDocument('Sms.BackupPick'),
+    /** A picture for a conversation's wallpaper (the photo picker): `file` is the small copy kept in the app's files. */
+    pickWallpaper: () => pickDocument('Sms.PickWallpaper'),
+    /** A kept wallpaper's picture as a data URL ("" when it is gone). */
+    wallpaperImage: (name: string) => bridgeCall<{ url: string }>('Sms.WallpaperImage', { name }),
+    deleteWallpaper: (name: string) => bridgeCall<{ deleted: boolean }>('Sms.DeleteWallpaper', { name }),
     restoreBackup: (typed: string) => bridgeCall<{ vault_rows: number; rules: number; settings: number; conversations: number }>('Sms.BackupRestore', { typed }),
     backupState: () => bridgeCall<{ vault: boolean; last_file_at: number }>('Sms.BackupState'),
 
