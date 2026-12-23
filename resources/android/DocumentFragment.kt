@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Log
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,8 +18,9 @@ import java.io.File
 /**
  * The system's file picker for the backup and the export (headless, as DefaultSmsFragment): `backup` and `readable`
  * ask where to save (ACTION_CREATE_DOCUMENT) and write the file there; `open` asks for a backup file
- * (ACTION_OPEN_DOCUMENT), keeps a copy in the app's cache for BackupRestore and reads its header. The outcome arrives
- * as the DocumentResult event: {id, mode, ok, reason, name, bytes, count, created_at}.
+ * (ACTION_OPEN_DOCUMENT), keeps a copy in the app's cache for BackupRestore and reads its header; `wallpaper` asks for a
+ * picture (the photo picker, no permission needed) and keeps a small copy (Wallpapers). The outcome arrives as the
+ * DocumentResult event: {id, mode, ok, reason, name, bytes, count, created_at, file}.
  */
 class DocumentFragment : Fragment() {
 
@@ -47,6 +50,8 @@ class DocumentFragment : Fragment() {
         if (launched) return
         launched = true
         val intent = when (mode) {
+            "wallpaper" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Intent(MediaStore.ACTION_PICK_IMAGES)
+                else Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
             "open" -> Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
             "readable" -> Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, Backup.readableName())
             else -> Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, Backup.fileName())
@@ -71,6 +76,7 @@ class DocumentFragment : Fragment() {
                         restoreFile(app).writeBytes(bytes)
                         out.put("ok", true).put("created_at", header.createdAt).put("app_version", header.appVersion).put("bytes", bytes.size)
                     }
+                    "wallpaper" -> out.put("ok", true).put("file", Wallpapers.save(app, uri))
                     "readable" -> {
                         val n = app.contentResolver.openOutputStream(uri, "wt")!!.use { Backup.writeReadable(app, it) }
                         out.put("ok", true).put("count", n)

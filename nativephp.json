@@ -414,6 +414,30 @@
             "description": "The phone's wallpaper colour (Android 12+) as #rrggbb, or empty"
         },
         {
+            "name": "Sms.PickWallpaper",
+            "android": "com.blutrixx.plugins.nativephp_sms.SmsFunctions.PickWallpaper",
+            "android_params": [
+                "activity"
+            ],
+            "description": "Ask for a picture for a conversation's wallpaper (photo picker); the DocumentResult event brings its file name"
+        },
+        {
+            "name": "Sms.WallpaperImage",
+            "android": "com.blutrixx.plugins.nativephp_sms.SmsFunctions.WallpaperImage",
+            "android_params": [
+                "context"
+            ],
+            "description": "A wallpaper's picture as a data URL"
+        },
+        {
+            "name": "Sms.DeleteWallpaper",
+            "android": "com.blutrixx.plugins.nativephp_sms.SmsFunctions.DeleteWallpaper",
+            "android_params": [
+                "context"
+            ],
+            "description": "Delete a wallpaper's picture"
+        },
+        {
             "name": "Sms.SaveThread",
             "android": "com.blutrixx.plugins.nativephp_sms.SmsFunctions.SaveThread",
             "android_params": [

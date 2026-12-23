@@ -350,6 +350,23 @@ object SmsFunctions {
         }
     }
 
+    /** Asks for a picture for a conversation's wallpaper; the DocumentResult event brings `file` (its name). */
+    class PickWallpaper(private val activity: FragmentActivity) : BridgeFunction {
+        override fun execute(parameters: Map<String, Any>): Map<String, Any> {
+            pick(activity, parameters["id"] as? String, "wallpaper")
+            return BridgeResponse.success(mapOf("launched" to true))
+        }
+    }
+
+    /** name: a wallpaper's file name; answers its picture as a data URL ("" when it is gone). */
+    class WallpaperImage(private val context: Context) : BridgeFunction {
+        override fun execute(parameters: Map<String, Any>) = write { mapOf("url" to (Wallpapers.read(context, text(parameters, "name")) ?: "")) }
+    }
+
+    class DeleteWallpaper(private val context: Context) : BridgeFunction {
+        override fun execute(parameters: Map<String, Any>) = write { mapOf("deleted" to Wallpapers.delete(context, text(parameters, "name"))) }
+    }
+
     /** Restores the picked backup with the passphrase or the recovery key (one Argon2id). */
     class BackupRestore(private val context: Context) : BridgeFunction {
         override fun execute(parameters: Map<String, Any>): Map<String, Any> {
@@ -393,6 +410,8 @@ object SmsFunctions {
     } catch (e: VaultStore.VaultExists) {
         BridgeResponse.error("EXISTS", "A vault is already set up.")
     } catch (e: StoreWrites.Invalid) {
+        BridgeResponse.error("INVALID", e.message ?: "Not valid")
+    } catch (e: Wallpapers.BadName) {
         BridgeResponse.error("INVALID", e.message ?: "Not valid")
     } catch (e: StoreWrites.NotFound) {
         BridgeResponse.error("NOT_FOUND", e.message ?: "Not found")
