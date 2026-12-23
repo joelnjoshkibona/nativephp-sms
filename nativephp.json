@@ -414,6 +414,22 @@
             "description": "Change a conversation in sms.sqlite: pinned, muted, folder (inbox, spam, archive), color, wallpaper, read"
         },
         {
+            "name": "Sms.SaveThreads",
+            "android": "com.blutrixx.plugins.nativephp_sms.SmsFunctions.SaveThreads",
+            "android_params": [
+                "context"
+            ],
+            "description": "Change many conversations at once (ids, or unread_in: a folder's unread ones): pinned, muted, folder, read"
+        },
+        {
+            "name": "Sms.DeleteThreads",
+            "android": "com.blutrixx.plugins.nativephp_sms.SmsFunctions.DeleteThreads",
+            "android_params": [
+                "context"
+            ],
+            "description": "Delete many conversations, here and in the system store"
+        },
+        {
             "name": "Sms.DeleteThread",
             "android": "com.blutrixx.plugins.nativephp_sms.SmsFunctions.DeleteThread",
             "android_params": [

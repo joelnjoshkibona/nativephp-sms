@@ -150,7 +150,8 @@ PHP (`Blutrixx\NativephpSms\Facades\Sms`) and JS (`sms` from `resources/js/sms.t
 | `listSims()` | Active subscriptions |
 | `setBlocklist()` | The blocked numbers (normalised, encrypted in `sms.sqlite`); other rules are kept |
 | `configure()` | Toggle the PHP hand-off |
-| `saveThread()` / `deleteThread()` / `deleteMessage()` | A conversation's pin, mute, folder, colour, wallpaper and read state; deletes (also from the system store while default) |
+| `saveThread()` / `deleteThread()` / `deleteMessage()` | A conversation's pin, mute, folder, colour, wallpaper and read state (`read: false` marks its newest incoming text unread, also in the system store); deletes (also from the system store while default) |
+| `saveThreads(target, changes)` / `deleteThreads(ids)` | The same change to many conversations in one call: `{ ids }`, or `{ unreadIn: folder }` for that folder's conversations with unread texts (Mark all as read); one deleted meanwhile is skipped. Answers how many changed |
 | `saveTemplate()` / `deleteTemplate()` | Saved replies (title, words, a unique shortcut) |
 | `saveScheduled()` / `deleteScheduled()` | Texts to send later, to a conversation or a number; only a waiting one changes; saving arms its alarm, cancelling or deleting disarms it |
 | `sendScheduledNow(id)` | Sends a waiting scheduled text now, the same way as its alarm (`status`: sent, failed or skipped) |
