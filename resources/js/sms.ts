@@ -404,6 +404,9 @@ export const sms = {
     openContact: (address: string) =>
         bridgeCall<{ launched: boolean; screen: 'contact' | 'new_contact' | 'show_or_create' }>('Sms.OpenContact', { address }),
 
+    /** The phone's wallpaper colour (Android 12+) as #rrggbb; "" when the phone has none. */
+    systemAccent: () => bridgeCall<{ color: string }>('Sms.SystemAccent'),
+
     /** The same change to many conversations: `ids`, or `unreadIn` (that folder's conversations with unread texts). */
     saveThreads: (target: { ids: string[] } | { unreadIn: 'inbox' | 'spam' | 'archive' }, changes: { pinned?: boolean; muted?: boolean; folder?: 'inbox' | 'spam' | 'archive'; read?: boolean }) =>
         bridgeCall<{ changed: number }>('Sms.SaveThreads', { ...('ids' in target ? { ids: target.ids } : { unread_in: target.unreadIn }), ...changes }),

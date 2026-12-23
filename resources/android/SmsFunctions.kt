@@ -605,6 +605,16 @@ object SmsFunctions {
         }
     }
 
+    /** The phone's wallpaper colour (Android 12+, Material You's accent) as #rrggbb; "" on older phones. */
+    class SystemAccent(private val context: Context) : BridgeFunction {
+        override fun execute(parameters: Map<String, Any>): Map<String, Any> {
+            val color = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                String.format("#%06x", context.getColor(android.R.color.system_accent1_500) and 0xFFFFFF)
+            } else ""
+            return BridgeResponse.success(mapOf("color" to color))
+        }
+    }
+
     /** ids, or unread_in (a folder: its conversations with unread texts); pinned, muted, folder, read as SaveThread. */
     class SaveThreads(private val context: Context) : BridgeFunction {
         override fun execute(parameters: Map<String, Any>) = write {

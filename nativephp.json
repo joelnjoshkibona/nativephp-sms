@@ -406,6 +406,14 @@
             "description": "Debug builds only: libsodium round trip and Argon2id timing"
         },
         {
+            "name": "Sms.SystemAccent",
+            "android": "com.blutrixx.plugins.nativephp_sms.SmsFunctions.SystemAccent",
+            "android_params": [
+                "context"
+            ],
+            "description": "The phone's wallpaper colour (Android 12+) as #rrggbb, or empty"
+        },
+        {
             "name": "Sms.SaveThread",
             "android": "com.blutrixx.plugins.nativephp_sms.SmsFunctions.SaveThread",
             "android_params": [
