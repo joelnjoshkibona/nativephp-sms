@@ -26,9 +26,13 @@ object StoreWrites {
 
     // -- threads ---------------------------------------------------------------------------------------------------------
 
-    /** pinned, muted (booleans), folder (inbox, spam, archive), color, wallpaper (null clears), read (true marks it all read). */
+    /**
+     * pinned, muted (booleans), folder (inbox, spam, archive), color, wallpaper (null clears), read (true marks it all
+     * read; false marks its newest incoming text unread, here and in the system store).
+     */
     fun saveThread(context: Context, id: String, changes: Map<String, Any?>, now: Long = System.currentTimeMillis()) {
         var systemThreadId: Long? = null
+        var unreadSystemId: Long? = null
         SmsDb.write(context) { db ->
             if (!exists(db, "threads", id)) throw NotFound("No such conversation.")
             val values = ContentValues()
@@ -49,12 +53,74 @@ object StoreWrites {
                     if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
                 }
             }
+            if (changes["read"]?.let { bool(it, "read") } == false) {
+                db.rawQuery(
+                    "SELECT id, system_id FROM messages WHERE thread_id = ? AND direction = 'in' ORDER BY ts DESC, id DESC LIMIT 1",
+                    arrayOf(id),
+                ).use { c ->
+                    if (c.moveToFirst()) {
+                        db.execSQL("UPDATE messages SET read = 0, updated_at = ? WHERE id = ?", arrayOf<Any>(now, c.getString(0)))
+                        if (!c.isNull(1)) unreadSystemId = c.getLong(1)
+                        values.put("unread", maxOf(1, unreadCount(db, id)))
+                    }
+                }
+            }
             if (values.size() == 0) return@write
             values.put("updated_at", now)
             db.update("threads", values, "id = ?", arrayOf(id))
         }
         systemThreadId?.let { SmsStore.markThreadRead(context, it) }
+        unreadSystemId?.let { sys ->
+            if (SmsStore.isDefaultSmsApp(context)) try {
+                context.contentResolver.update(
+                    ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, sys),
+                    ContentValues().apply { put(Telephony.Sms.READ, 0) },
+                    null, null,
+                )
+            } catch (e: Exception) {
+                Log.w("NativephpSms.Writes", "system unread failed", e)
+            }
+        }
         if (changes["read"]?.let { bool(it, "read") } == true || changes["muted"]?.let { bool(it, "muted") } == true) SmsNotifier.cancelThread(context, id)
+    }
+
+    private fun unreadCount(db: SQLiteDatabase, threadId: String): Int =
+        db.rawQuery("SELECT COUNT(*) FROM messages WHERE thread_id = ? AND direction = 'in' AND read = 0", arrayOf(threadId)).use { c ->
+            if (c.moveToFirst()) c.getInt(0) else 0
+        }
+
+    /**
+     * The same changes to many conversations at once (the list's selection, Mark all as read): the ids given, or with
+     * [unreadIn] every conversation in that folder with an unread text. A conversation gone meanwhile is skipped.
+     * Answers how many were changed.
+     */
+    fun saveThreads(context: Context, ids: List<String>?, unreadIn: String?, changes: Map<String, Any?>): Int {
+        if (unreadIn != null && unreadIn !in FOLDERS) throw Invalid("unread_in must be inbox, spam or archive.")
+        val targets = ids ?: SmsDb.get(context).rawQuery("SELECT id FROM threads WHERE folder = ? AND unread > 0", arrayOf(unreadIn ?: throw Invalid("ids or unread_in is required."))).use { c ->
+            buildList { while (c.moveToNext()) add(c.getString(0)) }
+        }
+        var done = 0
+        for (id in targets.distinct()) {
+            try {
+                saveThread(context, id, changes)
+                done++
+            } catch (_: NotFound) {
+            }
+        }
+        return done
+    }
+
+    /** Deletes many conversations (the list's selection); one gone meanwhile is skipped. Answers how many were deleted. */
+    fun deleteThreads(context: Context, ids: List<String>): Int {
+        var done = 0
+        for (id in ids.distinct()) {
+            try {
+                deleteThread(context, id)
+                done++
+            } catch (_: NotFound) {
+            }
+        }
+        return done
     }
 
     fun deleteThread(context: Context, id: String) {

@@ -605,6 +605,19 @@ object SmsFunctions {
         }
     }
 
+    /** ids, or unread_in (a folder: its conversations with unread texts); pinned, muted, folder, read as SaveThread. */
+    class SaveThreads(private val context: Context) : BridgeFunction {
+        override fun execute(parameters: Map<String, Any>) = write {
+            val given = ids(parameters).takeIf { parameters.containsKey("ids") }
+            val changes = parameters.filterKeys { it in setOf("pinned", "muted", "folder", "read") }
+            mapOf("changed" to StoreWrites.saveThreads(context, given, str(parameters, "unread_in"), changes))
+        }
+    }
+
+    class DeleteThreads(private val context: Context) : BridgeFunction {
+        override fun execute(parameters: Map<String, Any>) = write { mapOf("deleted" to StoreWrites.deleteThreads(context, ids(parameters))) }
+    }
+
     class DeleteThread(private val context: Context) : BridgeFunction {
         override fun execute(parameters: Map<String, Any>) = write { idParam(parameters).also { StoreWrites.deleteThread(context, it) }.let { mapOf("id" to it) } }
     }

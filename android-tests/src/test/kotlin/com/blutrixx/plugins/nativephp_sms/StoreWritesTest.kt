@@ -37,6 +37,40 @@ class StoreWritesTest : DbTestBase() {
         assertNull(one("SELECT color FROM threads WHERE id = ?", thread))
     }
 
+    private fun incoming(number: String, body: String, ts: Long): String =
+        SmsDb.write(context) { db -> MessageStore.insertIncoming(db, MessageStore.Incoming(number, body, ts, 1, 0, null, null)).threadId }
+
+    @Test fun markAllAsReadClearsTheInboxAndLeavesSpamUnread() {
+        val second = incoming("+255700000002", "hi", 5000)
+        val spam = incoming("+255700000003", "win", 6000)
+        StoreWrites.saveThread(context, spam, mapOf("folder" to "spam"))
+        assertEquals(2, StoreWrites.saveThreads(context, null, "inbox", mapOf("read" to true)))
+        assertEquals("0", one("SELECT SUM(unread) FROM threads WHERE folder = 'inbox'"))
+        assertEquals("0", one("SELECT COUNT(*) FROM messages WHERE thread_id IN (?, ?) AND read = 0", thread, second))
+        assertEquals("1", one("SELECT unread FROM threads WHERE id = ?", spam))
+    }
+
+    @Test fun aSelectionIsArchivedTogetherSkippingOneDeletedMeanwhile() {
+        val second = incoming("+255700000002", "hi", 5000)
+        StoreWrites.deleteThread(context, second)
+        assertEquals(1, StoreWrites.saveThreads(context, listOf(thread, second), null, mapOf("folder" to "archive", "pinned" to false)))
+        assertEquals("archive", one("SELECT folder FROM threads WHERE id = ?", thread))
+        val third = incoming("+255700000004", "yo", 7000)
+        assertEquals(2, StoreWrites.deleteThreads(context, listOf(thread, third, "gone")))
+        assertEquals("0", one("SELECT COUNT(*) FROM threads"))
+    }
+
+    @Test fun markUnreadBringsBackTheNewestIncomingText() {
+        StoreWrites.saveThread(context, thread, mapOf("read" to true))
+        StoreWrites.saveThread(context, thread, mapOf("read" to false))
+        assertEquals("1", one("SELECT unread FROM threads WHERE id = ?", thread))
+        assertEquals(messages.last(), one("SELECT id FROM messages WHERE read = 0"))
+        // a conversation of sent texts only has nothing to mark unread
+        val sent = SmsDb.write(context) { db -> MessageStore.insertOutgoing(db, MessageStore.Outgoing("+255700000005", "out", 8000, null, null, 1, "ref-out", null, null)).threadId }
+        StoreWrites.saveThread(context, sent, mapOf("read" to false))
+        assertEquals("0", one("SELECT unread FROM threads WHERE id = ?", sent))
+    }
+
     @Test fun aBadValueOrAMissingThreadIsRefusedWithAReason() {
         assertEquals("folder must be inbox, spam or archive.", assertThrows(StoreWrites.Invalid::class.java) { StoreWrites.saveThread(context, thread, mapOf("folder" to "trash")) }.message)
         assertThrows(StoreWrites.NotFound::class.java) { StoreWrites.saveThread(context, "nope", mapOf("pinned" to true)) }

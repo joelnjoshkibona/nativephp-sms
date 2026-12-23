@@ -404,6 +404,11 @@ export const sms = {
     openContact: (address: string) =>
         bridgeCall<{ launched: boolean; screen: 'contact' | 'new_contact' | 'show_or_create' }>('Sms.OpenContact', { address }),
 
+    /** The same change to many conversations: `ids`, or `unreadIn` (that folder's conversations with unread texts). */
+    saveThreads: (target: { ids: string[] } | { unreadIn: 'inbox' | 'spam' | 'archive' }, changes: { pinned?: boolean; muted?: boolean; folder?: 'inbox' | 'spam' | 'archive'; read?: boolean }) =>
+        bridgeCall<{ changed: number }>('Sms.SaveThreads', { ...('ids' in target ? { ids: target.ids } : { unread_in: target.unreadIn }), ...changes }),
+    deleteThreads: (ids: string[]) => bridgeCall<{ deleted: number }>('Sms.DeleteThreads', { ids }),
+
     /** Sends a waiting scheduled text now (the same path as its alarm). */
     sendScheduledNow: (id: string) => bridgeCall<{ id: string; status: 'sent' | 'failed' | 'skipped' }>('Sms.SendScheduledNow', { id }),
 
